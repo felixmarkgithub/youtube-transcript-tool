@@ -1,7 +1,5 @@
 {
-  "buildCommand": "",
-  "outputDirectory": "",
   "rewrites": [
-    { "source": "/api/transcript", "destination": "/api/transcript" }
+    { "source": "/(.*)", "destination": "/api/index" }
   ]
 }
