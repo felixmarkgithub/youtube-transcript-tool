@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Transcript Tool</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #e8e8e8;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 24px;
+            color: #fff;
+        }
+
+        h1 span { color: #f00; }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        input, select, button {
+            font-size: 1rem;
+            padding: 12px 16px;
+            border: 1px solid #333;
+            border-radius: 8px;
+            background: #1a1a1a;
+            color: #e8e8e8;
+            outline: none;
+        }
+
+        input:focus, select:focus {
+            border-color: #555;
+        }
+
+        input[type="text"] { flex: 1; }
+
+        select { width: 80px; }
+
+        button {
+            background: #cc0000;
+            border-color: #cc0000;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: #e60000; }
+        button:disabled { background: #555; border-color: #555; cursor: not-allowed; }
+
+        .error {
+            background: #3a1a1a;
+            border: 1px solid #cc0000;
+            color: #ff6b6b;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .result-header span {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .copy-btn {
+            font-size: 0.85rem;
+            padding: 6px 14px;
+            background: #2a2a2a;
+            border-color: #444;
+        }
+
+        .copy-btn:hover { background: #3a3a3a; }
+
+        .section-label {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #ccc;
+            margin-bottom: 8px;
+        }
+
+        #summary {
+            width: 100%;
+            padding: 16px;
+            background: #1a1a2a;
+            border: 1px solid #334;
+            border-radius: 8px;
+            color: #c8c8ff;
+            font-family: inherit;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        #transcript {
+            width: 100%;
+            min-height: 400px;
+            padding: 16px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: #e8e8e8;
+            font-family: inherit;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            resize: vertical;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid #fff;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1><span>&#9654;</span> YouTube Transcript Tool</h1>
+
+        <div class="input-row">
+            <input type="text" id="url" placeholder="YouTube-URL einfügen..." autofocus>
+            <select id="lang">
+                <option value="de">DE</option>
+                <option value="en">EN</option>
+                <option value="fr">FR</option>
+                <option value="es">ES</option>
+                <option value="it">IT</option>
+                <option value="pt">PT</option>
+                <option value="ja">JA</option>
+                <option value="ko">KO</option>
+            </select>
+            <button id="fetchBtn" onclick="fetchTranscript()">Transcript laden</button>
+        </div>
+
+        <div id="error" class="error" style="display:none"></div>
+
+        <div id="resultSection" style="display:none">
+            <div class="result-header">
+                <span id="info"></span>
+                <button class="copy-btn" onclick="copyTranscript()">Kopieren</button>
+            </div>
+
+            <div class="section-label">Zusammenfassung</div>
+            <div id="summary"></div>
+
+            <div class="section-label">Vollständiges Transcript</div>
+            <textarea id="transcript" readonly></textarea>
+        </div>
+    </div>
+
+    <script>
+        const urlInput = document.getElementById("url");
+        urlInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") fetchTranscript();
+        });
+
+        async function fetchTranscript() {
+            const url = urlInput.value.trim();
+            const lang = document.getElementById("lang").value;
+            const btn = document.getElementById("fetchBtn");
+            const errorDiv = document.getElementById("error");
+            const resultSection = document.getElementById("resultSection");
+
+            if (!url) return;
+
+            errorDiv.style.display = "none";
+            resultSection.style.display = "none";
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Laden...';
+
+            try {
+                const res = await fetch("/api/transcript", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url, lang }),
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    errorDiv.textContent = data.error;
+                    errorDiv.style.display = "block";
+                    return;
+                }
+
+                document.getElementById("info").textContent = `Video: ${data.video_id}`;
+                document.getElementById("summary").textContent = data.summary;
+                document.getElementById("transcript").value = data.transcript;
+                resultSection.style.display = "block";
+            } catch (err) {
+                errorDiv.textContent = "Verbindungsfehler: " + err.message;
+                errorDiv.style.display = "block";
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Transcript laden";
+            }
+        }
+
+        function copyTranscript() {
+            const text = document.getElementById("transcript").value;
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.querySelector(".copy-btn");
+                btn.textContent = "Kopiert!";
+                setTimeout(() => btn.textContent = "Kopieren", 2000);
+            });
+        }
+    </script>
+</body>
+</html>
